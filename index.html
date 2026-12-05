@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10261a">
+<title>Šipky 301/501</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎯</text></svg>">
+<style>
+:root{--bg:#f1efe6;--panel:#fff;--ink:#1b2a21;--mute:#667369;--green:#1f5a3a;--red:#b5382a;--brass:#b8892b;--line:#d9d6c8;--on:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10261a;--panel:#183626;--ink:#f1efe6;--mute:#9db3a5;--green:#3f9a65;--red:#e5604f;--brass:#e0b04f;--line:#2b4d3a}}
+:root[data-theme="dark"]{--bg:#10261a;--panel:#183626;--ink:#f1efe6;--mute:#9db3a5;--green:#3f9a65;--red:#e5604f;--brass:#e0b04f;--line:#2b4d3a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px}
+#app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding:12px}
+h1,.num{font-family:Oswald,"Arial Narrow",Impact,sans-serif;font-weight:700;letter-spacing:.01em}
+h1{font-size:34px;margin:8px 0 4px}
+p.sub{color:var(--mute);margin:0 0 18px}
+.lbl{font-weight:600;margin:16px 0 8px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;padding:14px 0;font:inherit;font-size:20px;font-family:Oswald,sans-serif;border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px}
+.seg button.on{background:var(--green);border-color:var(--green);color:var(--on)}
+input.nm{width:100%;font:inherit;padding:12px;margin-bottom:8px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}
+.sw{width:52px;height:30px;border-radius:15px;background:var(--line);border:0;position:relative}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on{background:var(--green)}.sw.on::after{left:25px}
+.big{width:100%;padding:16px;margin-top:auto;font:inherit;font-weight:700;font-size:18px;background:var(--brass);color:#1b1405;border:0;border-radius:14px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.top b{font-family:Oswald,sans-serif;font-size:20px}
+.ghost{background:none;border:2px solid var(--line);color:var(--ink);font:inherit;padding:8px 12px;border-radius:10px}
+.ghost:disabled{opacity:.35}
+#pl{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:0}
+.p{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--panel);border:2px solid var(--line);border-radius:14px}
+.p.cur{border-color:var(--brass);border-left-width:8px}
+.p .n{font-weight:700}.p .m{color:var(--mute);font-size:13px}
+.p .num{font-size:44px;line-height:1}
+.p.cur .num{font-size:60px}
+.bust{color:var(--red);font-weight:700}
+#in{height:58px;display:flex;align-items:center;justify-content:center;font-size:44px;margin:8px 0;color:var(--ink)}
+#in.ph{color:var(--mute)}
+#err{min-height:18px;text-align:center;color:var(--red);font-size:14px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pad button{padding:0;height:56px;font-family:Oswald,sans-serif;font-size:26px;border:0;border-radius:12px;background:var(--panel);color:var(--ink);border:2px solid var(--line)}
+.pad button:active{background:var(--line)}
+.pad .ok{background:var(--green);border-color:var(--green);color:var(--on)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:5}
+.box{background:var(--panel);border-radius:18px;padding:24px;width:100%;max-width:360px;text-align:center}
+.box h2{font-family:Oswald,sans-serif;font-size:30px;margin:0 0 8px}
+.box .seg{margin-top:16px}
+@media (max-height:640px){.pad button{height:46px}#in{height:44px;font-size:34px}.p .num{font-size:34px}.p.cur .num{font-size:44px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+var S={mode:501,n:2,names:["Hráč 1","Hráč 2","Hráč 3","Hráč 4"],dbl:true};
+var G=null;
+var $=function(s){return document.querySelector(s)};
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+
+function setup(){
+  G=null;
+  var h='<h1>Šipky</h1><p class="sub">Počítadlo pro hru 301 a 501</p>';
+  h+='<div class="lbl">Hra</div><div class="seg">'+[301,501].map(function(m){return '<button class="'+(S.mode==m?'on':'')+'" data-m="'+m+'">'+m+'</button>'}).join('')+'</div>';
+  h+='<div class="lbl">Počet hráčů</div><div class="seg">'+[1,2,3,4].map(function(n){return '<button class="'+(S.n==n?'on':'')+'" data-n="'+n+'">'+n+'</button>'}).join('')+'</div>';
+  h+='<div class="lbl">Jména</div>';
+  for(var i=0;i<S.n;i++)h+='<input class="nm" maxlength="14" data-i="'+i+'" value="'+esc(S.names[i])+'">';
+  h+='<div class="row"><span>Ukončení dvojitým polem (double out)</span><button class="sw '+(S.dbl?'on':'')+'" id="dbl" aria-label="Double out"></button></div>';
+  h+='<button class="big" id="go">Začít hru</button>';
+  $('#app').innerHTML=h;
+  document.querySelectorAll('[data-m]').forEach(function(b){b.onclick=function(){S.mode=+b.dataset.m;setup()}});
+  document.querySelectorAll('[data-n]').forEach(function(b){b.onclick=function(){S.n=+b.dataset.n;setup()}});
+  document.querySelectorAll('.nm').forEach(function(e){e.oninput=function(){S.names[+e.dataset.i]=e.value}});
+  $('#dbl').onclick=function(){S.dbl=!S.dbl;setup()};
+  $('#go').onclick=start;
+}
+
+function start(){
+  var pl=[];
+  for(var i=0;i<S.n;i++)pl.push({name:(S.names[i]||'').trim()||('Hráč '+(i+1)),rem:S.mode,turns:0,total:0,last:null,best:0});
+  G={start:S.mode,dbl:S.dbl,pl:pl,cur:0,hist:[],input:'',win:null,ask:false,err:''};
+  game();
+}
+
+function game(){
+  var h='<div class="top"><button class="ghost" id="menu">Nová hra</button><b>'+G.start+(G.dbl?' · double out':'')+'</b><button class="ghost" id="undo"'+(G.hist.length?'':' disabled')+'>Zpět</button></div><div id="pl">';
+  G.pl.forEach(function(p,i){
+    var avg=p.turns?(p.total/p.turns).toFixed(1):'–';
+    var last=p.last===null?'':(p.last==='Bust'?' · <span class="bust">přes</span>':' · poslední '+p.last);
+    h+='<div class="p'+(i==G.cur&&!G.win?' cur':'')+'"><div><div class="n">'+esc(p.name)+'</div><div class="m">Ø '+avg+' za kolo'+last+'</div></div><div class="num">'+p.rem+'</div></div>';
+  });
+  h+='</div><div id="in" class="num'+(G.input?'':' ph')+'">'+(G.input||'0')+'</div><div id="err">'+G.err+'</div><div class="pad">';
+  [1,2,3,4,5,6,7,8,9].forEach(function(d){h+='<button data-d="'+d+'">'+d+'</button>'});
+  h+='<button id="del" aria-label="Smazat">⌫</button><button data-d="0">0</button><button class="ok" id="ok">OK</button></div>';
+  if(G.ask)h+='<div class="ov"><div class="box"><h2>Zavřeno na double?</h2><div>Poslední šipka musí zasáhnout dvojité pole.</div><div class="seg"><button class="ghost" id="no">Ne</button><button class="big" style="margin:0" id="yes">Ano</button></div></div></div>';
+  if(G.win!==null){var w=G.pl[G.win];h+='<div class="ov"><div class="box"><h2>'+esc(w.name)+' vyhrál!</h2><div>Průměr '+(w.total/w.turns).toFixed(1)+' za kolo, nejlepší kolo '+w.best+'</div><div class="seg"><button class="ghost" id="undo2">Zpět</button><button class="big" style="margin:0" id="again">Hrát znovu</button></div></div></div>'}
+  $('#app').innerHTML=h;
+  document.querySelectorAll('[data-d]').forEach(function(b){b.onclick=function(){if(G.input.length<3){G.input=String(+(G.input+b.dataset.d));if(G.input==='0'&&b.dataset.d==='0')G.input='0';G.err='';game()}}});
+  $('#del').onclick=function(){G.input=G.input.slice(0,-1);G.err='';game()};
+  $('#ok').onclick=submit;
+  $('#undo').onclick=undo;
+  $('#menu').onclick=setup;
+  if($('#yes'))$('#yes').onclick=function(){G.ask=false;commit(false)};
+  if($('#no'))$('#no').onclick=function(){G.ask=false;commit(true)};
+  if($('#undo2'))$('#undo2').onclick=undo;
+  if($('#again'))$('#again').onclick=start;
+  var cp=document.querySelector('.p.cur');if(cp)cp.scrollIntoView({block:'nearest'});
+}
+
+function submit(){
+  var s=G.input===''?0:+G.input;
+  if(s>180){G.err='Maximum za kolo je 180';game();return}
+  var p=G.pl[G.cur],nr=p.rem-s;
+  if(nr<0||(G.dbl&&nr===1)){commit(true);return}
+  if(nr===0&&G.dbl){G.ask=true;game();return}
+  commit(false);
+}
+
+function commit(bust){
+  var s=G.input===''?0:+G.input,p=G.pl[G.cur];
+  G.hist.push({cur:G.cur,p:JSON.parse(JSON.stringify(p))});
+  p.turns++;
+  if(bust){p.last='Bust'}
+  else{p.rem-=s;p.total+=s;p.last=s;if(s>p.best)p.best=s}
+  G.input='';G.err='';
+  if(!bust&&p.rem===0)G.win=G.cur;
+  else G.cur=(G.cur+1)%G.pl.length;
+  game();
+}
+
+function undo(){
+  if(!G.hist.length)return;
+  var h=G.hist.pop();
+  G.pl[h.cur]=h.p;G.cur=h.cur;G.win=null;G.ask=false;G.input='';G.err='';
+  game();
+}
+setup();
+</script>
+</body>
+</html>
