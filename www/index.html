@@ -50,6 +50,19 @@ input.nm{width:100%;font:inherit;padding:12px;margin-bottom:8px;border:2px solid
 .box{background:var(--panel);border-radius:18px;padding:24px;width:100%;max-width:360px;text-align:center}
 .box h2{font-family:Oswald,sans-serif;font-size:30px;margin:0 0 8px}
 .box .seg{margin-top:16px}
+.seg.w{flex-wrap:wrap}.seg.w button{flex:1 1 28%;font-size:17px;padding:12px 4px}
+.seg.mx button{padding:8px 0;font-size:16px;font-family:inherit}
+.seg.k button{height:76px;font-size:22px;padding:0;font-family:inherit}
+.ct{width:100%;border-collapse:collapse;text-align:center}.ct th{padding:6px 2px;font-size:14px;border-bottom:2px solid var(--line)}
+.ct td{padding:4px 2px;font-size:24px;border-bottom:1px solid var(--line)}
+.ct .cv{font-family:Oswald,sans-serif;color:var(--mute);width:56px;font-size:18px}
+.ct .cur{background:rgba(184,137,43,.18)}.ct .cl{color:var(--green);font-weight:700}.ct .pt{font-size:30px}
+.darts{display:flex;gap:8px;align-items:center;margin:8px 0 2px}
+.dt{flex:1;height:44px;display:flex;align-items:center;justify-content:center;border:2px dashed var(--line);border-radius:10px;font-family:Oswald,sans-serif;font-size:22px;color:var(--mute);white-space:nowrap}
+.dt.on{border-style:solid;border-color:var(--brass);color:var(--ink)}
+.dsum{font-size:34px;min-width:64px;text-align:right}
+.pad.p5{grid-template-columns:repeat(5,1fr);gap:6px}.pad.p5 button{height:44px;font-size:21px}
+@media (max-height:640px){.pad.p5 button{height:38px}.dt{height:36px}}
 @media (max-height:640px){.pad button{height:46px}#in{height:44px;font-size:34px}.p .num{font-size:34px}.p.cur .num{font-size:44px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -65,78 +78,134 @@ function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;
 function setup(){
   G=null;
   var h='<h1>Šipky</h1><p class="sub">Počítadlo pro hru 301 a 501</p>';
-  h+='<div class="lbl">Hra</div><div class="seg">'+[301,501].map(function(m){return '<button class="'+(S.mode==m?'on':'')+'" data-m="'+m+'">'+m+'</button>'}).join('')+'</div>';
+  h+='<div class="lbl">Hra</div><div class="seg w">'+MODES.map(function(m){return '<button class="'+(S.mode===m[0]?'on':'')+'" data-m="'+m[0]+'">'+m[1]+'</button>'}).join('')+'</div>';
   h+='<div class="lbl">Počet hráčů</div><div class="seg">'+[1,2,3,4].map(function(n){return '<button class="'+(S.n==n?'on':'')+'" data-n="'+n+'">'+n+'</button>'}).join('')+'</div>';
   h+='<div class="lbl">Jména</div>';
   for(var i=0;i<S.n;i++)h+='<input class="nm" maxlength="14" data-i="'+i+'" value="'+esc(S.names[i])+'">';
-  h+='<div class="row"><span>Ukončení dvojitým polem (double out)</span><button class="sw '+(S.dbl?'on':'')+'" id="dbl" aria-label="Double out"></button></div>';
+  if(typeof S.mode=='number')h+='<div class="row"><span>Ukončení dvojitým polem (double out)</span><button class="sw '+(S.dbl?'on':'')+'" id="dbl" aria-label="Double out"></button></div>';
   h+='<button class="big" id="go">Začít hru</button>';
   $('#app').innerHTML=h;
-  document.querySelectorAll('[data-m]').forEach(function(b){b.onclick=function(){S.mode=+b.dataset.m;setup()}});
+  document.querySelectorAll('[data-m]').forEach(function(b){b.onclick=function(){var v=b.dataset.m;S.mode=isNaN(+v)?v:+v;setup()}});
   document.querySelectorAll('[data-n]').forEach(function(b){b.onclick=function(){S.n=+b.dataset.n;setup()}});
   document.querySelectorAll('.nm').forEach(function(e){e.oninput=function(){S.names[+e.dataset.i]=e.value}});
-  $('#dbl').onclick=function(){S.dbl=!S.dbl;setup()};
+  if($('#dbl'))$('#dbl').onclick=function(){S.dbl=!S.dbl;setup()};
   $('#go').onclick=start;
 }
 
 function start(){
+  if(S.mode==='cricket')return cricket();
+  if(S.mode==='clock')return clock();
   var pl=[];
-  for(var i=0;i<S.n;i++)pl.push({name:(S.names[i]||'').trim()||('Hráč '+(i+1)),rem:S.mode,turns:0,total:0,last:null,best:0});
-  G={start:S.mode,dbl:S.dbl,pl:pl,cur:0,hist:[],input:'',win:null,ask:false,err:''};
+  for(var i=0;i<S.n;i++)pl.push({name:(S.names[i]||'').trim()||('Hráč '+(i+1)),rem:(S.mode==='countup'?0:S.mode),turns:0,total:0,last:null,best:0});
+  G={start:S.mode,up:S.mode==='countup',dbl:S.dbl,pl:pl,cur:0,hist:[],input:'',win:null,ask:false,err:'',td:[],x:1};
   game();
 }
 
+function tdSum(){return G.td.reduce(function(a,d){return a+d.v},0)}
 function game(){
-  var h='<div class="top"><button class="ghost" id="menu">Nová hra</button><b>'+G.start+(G.dbl?' · double out':'')+'</b><button class="ghost" id="undo"'+(G.hist.length?'':' disabled')+'>Zpět</button></div><div id="pl">';
+  var live=tdSum();
+  var h='<div class="top"><button class="ghost" id="menu">Nová hra</button><b>'+(G.up?'Počítání · 8 kol':G.start+(G.dbl?' · double out':''))+'</b><button class="ghost" id="undo"'+(G.hist.length||G.td.length?'':' disabled')+'>Zpět</button></div><div id="pl">';
   G.pl.forEach(function(p,i){
+    var isc=i==G.cur&&G.win===null,shown=isc?(G.up?p.rem+live:p.rem-live):p.rem;
     var avg=p.turns?(p.total/p.turns).toFixed(1):'–';
     var last=p.last===null?'':(p.last==='Bust'?' · <span class="bust">přes</span>':' · poslední '+p.last);
-    h+='<div class="p'+(i==G.cur&&!G.win?' cur':'')+'"><div><div class="n">'+esc(p.name)+'</div><div class="m">Ø '+avg+' za kolo'+last+'</div></div><div class="num">'+p.rem+'</div></div>';
+    h+='<div class="p'+(isc?' cur':'')+'"><div><div class="n">'+esc(p.name)+'</div><div class="m">'+(G.up?'kolo '+Math.min(p.turns+1,8)+'/8 · ':'')+'Ø '+avg+' za kolo'+last+'</div></div><div class="num">'+shown+'</div></div>';
   });
-  h+='</div><div id="in" class="num'+(G.input?'':' ph')+'">'+(G.input||'0')+'</div><div id="err">'+G.err+'</div><div class="pad">';
-  [1,2,3,4,5,6,7,8,9].forEach(function(d){h+='<button data-d="'+d+'">'+d+'</button>'});
-  h+='<button id="del" aria-label="Smazat">⌫</button><button data-d="0">0</button><button class="ok" id="ok">OK</button></div>';
-  if(G.ask)h+='<div class="ov"><div class="box"><h2>Zavřeno na double?</h2><div>Poslední šipka musí zasáhnout dvojité pole.</div><div class="seg"><button class="ghost" id="no">Ne</button><button class="big" style="margin:0" id="yes">Ano</button></div></div></div>';
+  h+='</div><div class="darts">'+[0,1,2].map(function(i){var d=G.td[i];return '<div class="dt'+(d?' on':'')+'">'+(d?d.l:'–')+'</div>'}).join('')+'<div class="dsum num">'+live+'</div></div><div id="err">'+G.err+'</div>';
+  h+='<div class="seg mx">'+[['Single',1],['Double',2],['Triple',3]].map(function(m){return '<button data-x="'+m[1]+'" class="'+(G.x==m[1]?'on':'')+'">'+m[0]+'</button>'}).join('')+'</div><div class="pad p5" style="margin-top:8px">';
+  for(var n=1;n<=20;n++)h+='<button data-n="'+n+'">'+n+'</button>';
+  h+='<button data-n="25">Bull</button><button data-n="0" style="grid-column:span 4">Minul</button></div>';
   if(G.win!==null){var w=G.pl[G.win];h+='<div class="ov"><div class="box"><h2>'+esc(w.name)+' vyhrál!</h2><div>Průměr '+(w.total/w.turns).toFixed(1)+' za kolo, nejlepší kolo '+w.best+'</div><div class="seg"><button class="ghost" id="undo2">Zpět</button><button class="big" style="margin:0" id="again">Hrát znovu</button></div></div></div>'}
   $('#app').innerHTML=h;
-  document.querySelectorAll('[data-d]').forEach(function(b){b.onclick=function(){if(G.input.length<3){G.input=String(+(G.input+b.dataset.d));if(G.input==='0'&&b.dataset.d==='0')G.input='0';G.err='';game()}}});
-  $('#del').onclick=function(){G.input=G.input.slice(0,-1);G.err='';game()};
-  $('#ok').onclick=submit;
+  document.querySelectorAll('[data-x]').forEach(function(b){b.onclick=function(){G.x=+b.dataset.x;game()}});
+  document.querySelectorAll('[data-n]').forEach(function(b){b.onclick=function(){dart(+b.dataset.n)}});
   $('#undo').onclick=undo;
   $('#menu').onclick=setup;
-  if($('#yes'))$('#yes').onclick=function(){G.ask=false;commit(false)};
-  if($('#no'))$('#no').onclick=function(){G.ask=false;commit(true)};
   if($('#undo2'))$('#undo2').onclick=undo;
   if($('#again'))$('#again').onclick=start;
   var cp=document.querySelector('.p.cur');if(cp)cp.scrollIntoView({block:'nearest'});
 }
 
-function submit(){
-  var s=G.input===''?0:+G.input;
-  if(s>180){G.err='Maximum za kolo je 180';game();return}
-  var p=G.pl[G.cur],nr=p.rem-s;
-  if(nr<0||(G.dbl&&nr===1)){commit(true);return}
-  if(nr===0&&G.dbl){G.ask=true;game();return}
-  commit(false);
+function dart(n){
+  var x=G.x,v,l;
+  if(n===0){v=0;l='0'}
+  else if(n===25){x=Math.min(x,2);v=25*x;l=x==2?'Bull 50':'Bull'}
+  else{v=n*x;l=(x==2?'D':x==3?'T':'')+n}
+  G.x=1;G.err='';
+  G.td.push({v:v,l:l,dbl:x==2&&n>0});
+  var p=G.pl[G.cur],sum=tdSum();
+  if(G.up){if(G.td.length>=3)commit(false,sum);else game();return}
+  var nr=p.rem-sum;
+  if(nr<0||(G.dbl&&nr===1)||(nr===0&&G.dbl&&!G.td[G.td.length-1].dbl)){commit(true,0);return}
+  if(nr===0||G.td.length>=3)commit(false,sum);else game();
 }
 
-function commit(bust){
-  var s=G.input===''?0:+G.input,p=G.pl[G.cur];
-  G.hist.push({cur:G.cur,p:JSON.parse(JSON.stringify(p))});
+function commit(bust,s){
+  var p=G.pl[G.cur];
+  G.hist.push({cur:G.cur,p:JSON.parse(JSON.stringify(p)),td:G.td.slice()});
   p.turns++;
   if(bust){p.last='Bust'}
-  else{p.rem-=s;p.total+=s;p.last=s;if(s>p.best)p.best=s}
-  G.input='';G.err='';
-  if(!bust&&p.rem===0)G.win=G.cur;
+  else{p.rem+=G.up?s:-s;p.total+=s;p.last=s;if(s>p.best)p.best=s}
+  G.td=[];G.err=bust?'Přes – kolo se nezapočítá':'';
+  if(G.up){if(G.pl.every(function(q){return q.turns>=8})){var bi=0;G.pl.forEach(function(q,i){if(q.rem>G.pl[bi].rem)bi=i});G.win=bi}else G.cur=(G.cur+1)%G.pl.length}
+  else if(!bust&&p.rem===0)G.win=G.cur;
   else G.cur=(G.cur+1)%G.pl.length;
   game();
 }
 
 function undo(){
+  if(G.td.length){G.td.pop();G.err='';G.win=null;game();return}
   if(!G.hist.length)return;
   var h=G.hist.pop();
-  G.pl[h.cur]=h.p;G.cur=h.cur;G.win=null;G.ask=false;G.input='';G.err='';
+  G.pl[h.cur]=h.p;G.cur=h.cur;G.win=null;G.err='';
+  G.td=h.td.slice(0,-1);
   game();
+}
+var MODES=[[301,'301'],[501,'501'],[701,'701'],['countup','Počítání'],['cricket','Cricket'],['clock','Okolo světa']];
+var C=null,CN=[20,19,18,17,16,15,25];
+function mkpl(extra){var a=[];for(var i=0;i<S.n;i++){var o={name:(S.names[i]||'').trim()||('Hráč '+(i+1))};for(var k in extra)o[k]=JSON.parse(JSON.stringify(extra[k]));a.push(o)}return a}
+function cricket(){C={t:'cricket',pl:mkpl({m:[0,0,0,0,0,0,0],pts:0}),cur:0,d:0,x:1,hist:[],win:null};rr()}
+function clock(){C={t:'clock',pl:mkpl({tg:1}),cur:0,d:0,hist:[],win:null};rr()}
+function rr(){C.t==='cricket'?cr():kr()}
+function snap(){C.hist.push(JSON.stringify({pl:C.pl,cur:C.cur,d:C.d}))}
+function nextp(){C.cur=(C.cur+1)%C.pl.length;C.d=0}
+function cundo(){if(!C.hist.length)return;var h=JSON.parse(C.hist.pop());C.pl=h.pl;C.cur=h.cur;C.d=h.d;C.win=null;rr()}
+function ovh(){if(C.win===null)return '';return '<div class="ov"><div class="box"><h2>'+esc(C.pl[C.win].name)+' vyhrál!</h2><div class="seg"><button class="ghost" id="undo2">Zpět</button><button class="big" style="margin:0" id="again">Hrát znovu</button></div></div></div>'}
+function bind(){$('#menu').onclick=setup;$('#undo').onclick=cundo;if($('#undo2'))$('#undo2').onclick=cundo;if($('#again'))$('#again').onclick=start}
+function dartsLine(){return 'Šipka '+(C.d+1)+' ze 3 · hází '+esc(C.pl[C.cur].name)}
+function chit(i){
+  snap();var p=C.pl[C.cur];
+  if(i>=0){var mu=i==6?Math.min(C.x,2):C.x,a=p.m[i]+mu;p.m[i]=Math.min(3,a);var sur=Math.max(0,a-3);
+    if(sur&&C.pl.some(function(q){return q!==p&&q.m[i]<3}))p.pts+=sur*CN[i];
+    if(p.m.every(function(v){return v>=3})&&C.pl.every(function(q){return q===p||q.pts<=p.pts}))C.win=C.cur}
+  if(C.win===null){C.d++;if(C.d>=3)nextp()}
+  C.x=1;cr();
+}
+function cr(){
+  var sym=['','/','✕','⊗'];
+  var h='<div class="top"><button class="ghost" id="menu">Nová hra</button><b>Cricket</b><button class="ghost" id="undo"'+(C.hist.length?'':' disabled')+'>Zpět</button></div><div id="pl"><table class="ct"><tr><th></th>'+C.pl.map(function(p,i){return '<th class="'+(i==C.cur?'cur':'')+'">'+esc(p.name)+'</th>'}).join('')+'</tr>';
+  CN.forEach(function(v,i){h+='<tr><td class="cv">'+(v==25?'Bull':v)+'</td>'+C.pl.map(function(p,j){return '<td class="'+(j==C.cur?'cur':'')+(p.m[i]>=3?' cl':'')+'">'+sym[p.m[i]]+'</td>'}).join('')+'</tr>'});
+  h+='<tr><td class="cv">Body</td>'+C.pl.map(function(p,j){return '<td class="num pt '+(j==C.cur?'cur':'')+'">'+p.pts+'</td>'}).join('')+'</tr></table></div>';
+  h+='<div id="err" style="color:var(--mute);margin-top:6px">'+dartsLine()+'</div><div class="seg mx">'+[['Single',1],['Double',2],['Triple',3]].map(function(m){return '<button data-x="'+m[1]+'" class="'+(C.x==m[1]?'on':'')+'">'+m[0]+'</button>'}).join('')+'</div><div class="pad" style="margin-top:8px">';
+  CN.forEach(function(v,i){h+='<button data-c="'+i+'">'+(v==25?'Bull':v)+'</button>'});
+  h+='<button data-c="-1">Minul</button><button id="skip">Další hráč</button></div>'+ovh();
+  $('#app').innerHTML=h;bind();
+  document.querySelectorAll('[data-x]').forEach(function(b){b.onclick=function(){C.x=+b.dataset.x;cr()}});
+  document.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){chit(+b.dataset.c)}});
+  $('#skip').onclick=function(){snap();nextp();C.x=1;cr()};
+}
+function khit(hit){
+  snap();var p=C.pl[C.cur];
+  if(hit){p.tg++;if(p.tg>21)C.win=C.cur}
+  if(C.win===null){C.d++;if(C.d>=3)nextp()}
+  kr();
+}
+function kr(){
+  var h='<div class="top"><button class="ghost" id="menu">Nová hra</button><b>Okolo světa</b><button class="ghost" id="undo"'+(C.hist.length?'':' disabled')+'>Zpět</button></div><div id="pl">';
+  C.pl.forEach(function(p,i){var t=Math.min(p.tg,21);h+='<div class="p'+(i==C.cur&&C.win===null?' cur':'')+'"><div><div class="n">'+esc(p.name)+'</div><div class="m">cíl '+(t-1)+' z 21 hotovo</div></div><div class="num">'+(t==21?'Bull':t)+'</div></div>'});
+  h+='</div><div id="err" style="color:var(--mute);margin:10px 0">'+dartsLine()+'</div><div class="seg k"><button class="ghost" id="miss">Minul</button><button class="on" id="hit">Zásah</button></div>'+ovh();
+  $('#app').innerHTML=h;bind();
+  $('#hit').onclick=function(){khit(true)};$('#miss').onclick=function(){khit(false)};
 }
 setup();
 </script>
